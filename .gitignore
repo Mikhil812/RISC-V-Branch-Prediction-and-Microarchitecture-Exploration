@@ -1,0 +1,38 @@
+
+# Python virtual environments
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+
+# Python tooling
+.pytest_cache/
+.mypy_cache/
+
+# Generated build directories
+build/
+build-*/
+obj_dir/
+*.vcd
+*.fst
+
+# Temporary files
+*.log
+*.tmp
+*.swp
+*~
+
+# Operating system files
+.DS_Store
+Thumbs.db
+
+# Editor settings
+.vscode/
+.idea/
+
+# Generated Verilator simulation artifacts inside experiment results
+results/*/sim-netlist/
+results/*/sim-source/
+
+# Generated synthesis netlists
+results/*/synth/netlist.v

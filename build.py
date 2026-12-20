@@ -48,6 +48,9 @@ def configure_cpu_build() -> dict:
         "sieve127.hex" : ["+max_cycles=200000"],
         "sqrt.hex" : ["+max_cycles=200000"]
     }
+    BRANCH_TEST = {
+        "rv32i-branch.hex": []
+    }
 
     #
     # CPUs
@@ -76,7 +79,7 @@ def configure_cpu_build() -> dict:
         sdc_filename = "src/rv32i-three-stage/cpu.sdc",
         tb_sources   = ["src/rv32i-three-stage/cpu_tb.v"],
         tb_top_name  = "tb",
-        hexfiles     = BENCHMARK
+        hexfiles     = BRANCH_TEST
     )
 
     #
@@ -117,6 +120,20 @@ if __name__ == "__main__":
         print(f"[ERROR] usage: {sys.argv[0]} <str: name of build output directory>")
         sys.exit(-1)
 
+    # targets = configure_cpu_build()
+    ## sys.exit(build_tools.build_all_targets(targets, ["asap7"], sys.argv[1], 16))
+    # sys.exit(build_tools.build_all_targets(targets, ["asap7", "nan45", "sky130"], sys.argv[1], 16))
     targets = configure_cpu_build()
-    # sys.exit(build_tools.build_all_targets(targets, ["asap7"], sys.argv[1], 16))
-    sys.exit(build_tools.build_all_targets(targets, ["asap7", "nan45", "sky130"], sys.argv[1], 16))
+
+    selected_targets = {
+        "rv32i-three-stage-cpu": targets["rv32i-three-stage-cpu"]
+    }
+
+    sys.exit(
+        build_tools.build_all_targets(
+            selected_targets,
+            ["sky130"],
+            sys.argv[1],
+            2
+        )
+    )

@@ -49,6 +49,7 @@ def build_all_targets(target_list: list, techlib_list: dict, build_dirname: str,
             Path(target_fullname).mkdir(parents=True, exist_ok=True)
             
             env = os.environ.copy()
+            env["BASE_OUTDIR"] = build_dirname
             env["TECHLIB_LIB_FILENAME"] = TECH_LIBS[techlib_name]["lib"]
             env["TECHLIB_SIM_FILENAMES"] = " ".join(TECH_LIBS[techlib_name]["sim"])
             env["MODULE_SOURCES"] = target_list[target_name]["sources"]
@@ -75,6 +76,7 @@ def build_all_targets(target_list: list, techlib_list: dict, build_dirname: str,
 
             for sim_hexfile, sim_args in target_list[target_name]["sim args"].items():
                 env = os.environ.copy()
+                env["BASE_OUTDIR"] = build_dirname
                 env["TECHLIB_LIB_FILENAME"] = TECH_LIBS[techlib_name]["lib"]
                 env["TECHLIB_SIM_FILENAMES"] = " ".join(TECH_LIBS[techlib_name]["sim"])
                 env["MODULE_SOURCES"] = target_list[target_name]["sources"]

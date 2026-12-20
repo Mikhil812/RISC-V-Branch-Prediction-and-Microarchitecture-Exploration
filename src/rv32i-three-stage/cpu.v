@@ -2,6 +2,7 @@
 `include "src/rv32i-memory/config.vh"
 `include "src/rv32i-three-stage/params.vh"
 
+// Decodes the 32-bit instruction (opcode, funct3, funct7) and sets control flags (read/write registers, ALU operation, branch/jump select, memory access, illegal-instruction exceptions)
 module rv32i_three_stage_control_logic
 (
     input            reset_ni,
@@ -26,11 +27,13 @@ module rv32i_three_stage_control_logic
     output           exception_o,
     output    [31:0] exception_vector_o
 );
+    // Decoding:
     wire [6:0]  opcode  = inst_i[6:0];
     wire [2:0]  funct3  = inst_i[14:12];
     wire [6:0]  funct7  = inst_i[31:25];
     wire        active  = reset_ni && ex_valid_i;
 
+    // Valid Branch Instructions:
     wire valid_branch_funct3 = (funct3 == BR_COND_BEQ)  ||
                                (funct3 == BR_COND_BNE)  ||
                                (funct3 == BR_COND_BLT)  ||
@@ -74,6 +77,7 @@ module rv32i_three_stage_control_logic
                     is_branch || is_load || is_store || is_op_imm ||
                     is_op || is_ecall || is_ebreak;
 
+    // Heart of existing branch mechanism: 
     assign pc_sel_o = !active ? PC_SEL_SEQUENTIAL :
                       is_jalr ? PC_SEL_JALR :
                       (is_jal || (is_branch && br_taken_i)) ?
@@ -113,6 +117,7 @@ module rv32i_three_stage_control_logic
                    EXCEPTION_ILLEGAL_INSTRUCTION));
 endmodule
 
+// Top-level CPU that holds the 32 registers (regfile), program counter (pc), pipeline registers (ex_*, mw_*), data forwarding muxes, and clock/reset state machine.
 module rv32i_three_stage
 (
     input            clock_i,
@@ -201,18 +206,20 @@ module rv32i_three_stage
     );
 
     wire [31:0] imm;
+    // Extracts and sign-extends immediate constants packed inside ex_inst into a 32-bit imm value.
     rv32i_immgen immgen
     (
         .inst_i(ex_inst),
         .imm_type_i(ctl_imm_sel),
         .imm_o(imm)
     );
-
+    // source registers:
     wire [31:0] reg_rs1 = (rs1_idx == 5'd0) ? 32'b0 : regfile[rs1_idx];
     wire [31:0] reg_rs2 = (rs2_idx == 5'd0) ? 32'b0 : regfile[rs2_idx];
     assign mw_is_load = mw_wb_sel == WB_MUX_MEM_DATA;
     wire [31:0] mw_forward_value = mw_is_load ? dmem_read_data : mw_result;
     wire mw_load_complete = !mw_is_load || dmem_valid_i;
+    // Data Forwarding: 
     wire [31:0] rs1_val =
         (mw_valid && mw_reg_write && mw_load_complete &&
          (mw_rd != 5'd0) && (mw_rd == rs1_idx)) ?
@@ -243,6 +250,7 @@ module rv32i_three_stage
     );
     wire ex_redirect = ex_valid && !ex_exception &&
                        (ctl_pc_sel != PC_SEL_SEQUENTIAL);
+    // Calculation of branch target:
     wire [31:0] redirect_pc = ctl_pc_sel == PC_SEL_JALR ?
                               ((rs1_val + imm) & 32'hffff_fffe) :
                               (ex_pc + imm);
@@ -367,6 +375,7 @@ module rv32i_three_stage
                         32'b1 << EXCEPTION_IMEM_BUS_ERROR;
                     ex_valid <= 1'b0;
                 end
+                // This is the instruction fetch-to-execute transition
                 else if (imem_req_o && imem_valid_i)
                 begin
                     ex_inst <= imem_data_i;

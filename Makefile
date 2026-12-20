@@ -1,4 +1,4 @@
-BASE_OUTDIR  := build
+BASE_OUTDIR  ?= build
 .DEFAULT_GOAL := default
 SHELL        := /bin/bash
 .SHELLFLAGS  := -e -o pipefail -c
