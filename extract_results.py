@@ -2,10 +2,10 @@
 #!/usr/bin/env python3
 
 import re
-import sys
 from pathlib import Path
+
 from openpyxl import Workbook
-from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
+from openpyxl.styles import Font, PatternFill, Alignment
 from openpyxl.utils import get_column_letter
 
 
@@ -22,7 +22,6 @@ def extract(pattern, text, default=None, flags=0):
 def parse_experiment(name, directory):
     directory = Path(directory)
 
-    # Locate reports
     sim_file = directory / (
         "sta-power-vcd/verilator-netlist-rv32i-branch.hex.log"
     )
@@ -39,30 +38,24 @@ def parse_experiment(name, directory):
     power = read_file(power_file)
     vcd_power = read_file(vcd_power_file)
 
-    # Simulation
     result = extract(r"TEST_RESULT\s+(PASS|FAIL)", sim, "NOT FOUND")
     cycles = extract(r"TEST_RESULT\s+\w+\s+cycles=(\d+)", sim)
     cycles = int(cycles) if cycles else None
 
-    # Timing: report is in nanoseconds
     period = extract(r"^\s*([0-9.]+)\s*$", timing, flags=re.MULTILINE)
     period = float(period) if period else None
     frequency = 1000 / period if period else None
 
-    # Synthesis area
     chip_area = extract(
-        r"Chip area for module .*?:\s*([0-9.]+)",
-        synth
+        r"Chip area for module .*?:\s*([0-9.]+)", synth
     )
     chip_area = float(chip_area) if chip_area else None
 
     abc_area = extract(
-        r"ABC:.*?Area\s*=\s*([0-9.]+)",
-        synth
+        r"ABC:.*?Area\s*=\s*([0-9.]+)", synth
     )
     abc_area = float(abc_area) if abc_area else None
 
-    # Statistical power report: values are in Watts
     power_rows = {}
 
     for line in power.splitlines():
@@ -72,6 +65,7 @@ def parse_experiment(name, directory):
             r"\s+([0-9.eE+-]+)\s+([0-9.eE+-]+)",
             line
         )
+
         if match:
             label = match.group(1)
             power_rows[label] = {
@@ -81,12 +75,8 @@ def parse_experiment(name, directory):
                 "Total": float(match.group(5)) * 1000,
             }
 
-    total_power = power_rows.get("Total", {}).get("Total")
-    internal_power = power_rows.get("Total", {}).get("Internal")
-    switching_power = power_rows.get("Total", {}).get("Switching")
-    leakage_power = power_rows.get("Total", {}).get("Leakage")
+    total = power_rows.get("Total", {})
 
-    # Experiment metadata
     return {
         "name": name,
         "result": result,
@@ -95,10 +85,10 @@ def parse_experiment(name, directory):
         "frequency": frequency,
         "chip_area": chip_area,
         "abc_area": abc_area,
-        "internal": internal_power,
-        "switching": switching_power,
-        "leakage": leakage_power,
-        "total_power": total_power,
+        "internal": total.get("Internal"),
+        "switching": total.get("Switching"),
+        "leakage": total.get("Leakage"),
+        "total_power": total.get("Total"),
         "power_rows": power_rows,
         "directory": directory,
         "vcd_power_available": bool(vcd_power.strip()),
@@ -109,12 +99,8 @@ def style_sheet(ws):
     ws.freeze_panes = "A2"
     ws.auto_filter.ref = ws.dimensions
 
-    header_fill = PatternFill(
-        "solid", fgColor="17365D"
-    )
-    header_font = Font(
-        color="FFFFFF", bold=True
-    )
+    header_fill = PatternFill("solid", fgColor="17365D")
+    header_font = Font(color="FFFFFF", bold=True)
 
     for cell in ws[1]:
         cell.fill = header_fill
@@ -137,11 +123,11 @@ def style_sheet(ws):
 def generate_excel(experiments, output):
     wb = Workbook()
 
-    # Summary sheet
+    # Summary
     ws = wb.active
     ws.title = "Summary"
 
-    headers = [
+    ws.append([
         "Experiment",
         "Simulation",
         "Cycles",
@@ -153,8 +139,7 @@ def generate_excel(experiments, output):
         "Switching Power (mW)",
         "Leakage Power (mW)",
         "Total Power (mW)",
-    ]
-    ws.append(headers)
+    ])
 
     for exp in experiments:
         ws.append([
@@ -173,7 +158,11 @@ def generate_excel(experiments, output):
 
     style_sheet(ws)
 
-    # Power breakdown sheet
+    for row in ws.iter_rows(min_row=2):
+        for cell in row[3:]:
+            cell.number_format = "0.000000"
+
+    # Power breakdown
     ws = wb.create_sheet("Power Breakdown")
     ws.append([
         "Experiment",
@@ -197,7 +186,11 @@ def generate_excel(experiments, output):
 
     style_sheet(ws)
 
-    # Report inventory sheet
+    for row in ws.iter_rows(min_row=2):
+        for cell in row[2:]:
+            cell.number_format = "0.000000"
+
+    # Report inventory
     ws = wb.create_sheet("Report Inventory")
     ws.append([
         "Experiment",
@@ -218,20 +211,6 @@ def generate_excel(experiments, output):
 
     style_sheet(ws)
 
-    # Number formatting
-    for row in ws.iter_rows(min_row=2):
-        pass
-
-    summary = wb["Summary"]
-    for row in summary.iter_rows(min_row=2):
-        for cell in row[3:]:
-            cell.number_format = "0.000000"
-
-    power_ws = wb["Power Breakdown"]
-    for row in power_ws.iter_rows(min_row=2):
-        for cell in row[2:]:
-            cell.number_format = "0.000000"
-
     output = Path(output)
     output.parent.mkdir(parents=True, exist_ok=True)
     wb.save(output)
@@ -241,26 +220,27 @@ def generate_excel(experiments, output):
 
 
 if __name__ == "__main__":
-    directory = (
-        sys.argv[1] if len(sys.argv) > 1
-        else "results/baseline"
-    )
+    experiment_configs = [
+        ("Baseline", "results/baseline"),
+        ("Always Not Taken (ANT)", "results/ANT"),
+        ("Always Taken (AT)", "results/AT"),
+        ("Backward Taken, Forward Not Taken (BTFN)", "results/BTFN"),
+    ]
 
-    name = (
-        sys.argv[2] if len(sys.argv) > 2
-        else "Original CPU - Baseline"
-    )
+    experiments = []
 
-    experiment = parse_experiment(name, directory)
+    for name, directory in experiment_configs:
+        exp = parse_experiment(name, directory)
+        experiments.append(exp)
 
-    print("\nExtracted baseline results:")
-    for key in [
-        "result", "cycles", "period", "frequency",
-        "chip_area", "abc_area", "total_power"
-    ]:
-        print(f"{key}: {experiment[key]}")
+        print(f"\n{name}")
+        for key in [
+            "result", "cycles", "period", "frequency",
+            "chip_area", "abc_area", "total_power"
+        ]:
+            print(f"  {key}: {exp[key]}")
 
     generate_excel(
-        [experiment],
-        "results/baseline/experiment_results.xlsx"
+        experiments,
+        "results/experiment_results.xlsx"
     )

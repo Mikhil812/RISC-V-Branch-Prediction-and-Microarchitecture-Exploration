@@ -147,6 +147,8 @@ module rv32i_three_stage
     reg [31:0] ex_pc;
     reg [31:0] ex_inst;
 
+    reg ex_pred_taken;
+
     reg        mw_valid;
     reg [31:0] mw_result;
     reg [31:0] mw_mem_addr;
