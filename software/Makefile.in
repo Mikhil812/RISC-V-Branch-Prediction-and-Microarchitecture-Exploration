@@ -39,6 +39,7 @@ $(eval $(call SW_BUILD_VERILATOR_TEMPLATE,crc32,main.S benchmark/crc32.S,benchma
 $(eval $(call SW_BUILD_VERILATOR_TEMPLATE,histogram,main.S benchmark/histogram.S,benchmark/histogram.S))
 $(eval $(call SW_BUILD_VERILATOR_TEMPLATE,sieve127,main.S benchmark/sieve127.S,benchmark/sieve127.S))
 $(eval $(call SW_BUILD_VERILATOR_TEMPLATE,sqrt,main.S benchmark/sqrt.S,benchmark/sqrt.S))
+$(eval $(call SW_BUILD_VERILATOR_TEMPLATE,branch_prediction,benchmark/branch_prediction.S,benchmark/branch_prediction.S))
 
 # Standalone RV32I instruction tests. Each source provides its own entry point.
 RV32I_SELF_TESTS := upper op-imm shift-imm op branch jump load store x0 system-ebreak

@@ -49,7 +49,8 @@ def configure_cpu_build() -> dict:
         "sqrt.hex" : ["+max_cycles=200000"]
     }
     BRANCH_TEST = {
-        "rv32i-branch.hex": []
+        "rv32i-branch.hex": [],
+        "branch_prediction.hex": []
     }
 
     #
